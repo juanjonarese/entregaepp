@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import FileUploader from './components/FileUploader';
 import Planilla from './components/Planilla';
+import Swal from 'sweetalert2';
+import { FaShieldAlt, FaCheckCircle, FaTrashAlt, FaFileAlt, FaPrint, FaArrowLeft, FaEdit, FaTimesCircle } from 'react-icons/fa';
 import './App.css';
 
 const ElementoEPP = ({ nombre, label, elemento, onCheckChange, onMarcaChange, onCertificacionChange, onCantidadChange }) => (
@@ -128,6 +130,7 @@ const ElementoPersonalizado = ({ nombre, numero, elemento, onCheckChange, onProd
 function App() {
   const [empleados, setEmpleados] = useState([]);
   const [mostrarPlanillas, setMostrarPlanillas] = useState(false);
+  const [empleadoEditando, setEmpleadoEditando] = useState(null);
   const [datosEmpresa, setDatosEmpresa] = useState({
     razonSocial: '',
     cuit: '',
@@ -228,10 +231,70 @@ function App() {
 
   const handleGenerarPlanillas = () => {
     if (empleados.length === 0) {
-      alert('Por favor, carga primero un archivo con empleados.');
+      Swal.fire({
+        icon: 'warning',
+        title: 'Sin empleados',
+        text: 'Por favor, carga primero un archivo con empleados.',
+        confirmButtonColor: '#3498db'
+      });
       return;
     }
+
+    // Validar campos de empresa requeridos
+    if (!datosEmpresa.razonSocial.trim()) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campo requerido',
+        text: 'Por favor, completa el campo "Razón Social".',
+        confirmButtonColor: '#3498db'
+      });
+      return;
+    }
+    if (!datosEmpresa.cuit.trim()) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campo requerido',
+        text: 'Por favor, completa el campo "CUIT".',
+        confirmButtonColor: '#3498db'
+      });
+      return;
+    }
+    if (!datosEmpresa.direccion.trim()) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campo requerido',
+        text: 'Por favor, completa el campo "Dirección".',
+        confirmButtonColor: '#3498db'
+      });
+      return;
+    }
+    if (!datosEmpresa.localidad.trim()) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campo requerido',
+        text: 'Por favor, completa el campo "Localidad".',
+        confirmButtonColor: '#3498db'
+      });
+      return;
+    }
+    if (!datosEmpresa.codigoPostal.trim()) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campo requerido',
+        text: 'Por favor, completa el campo "Código Postal".',
+        confirmButtonColor: '#3498db'
+      });
+      return;
+    }
+
     setMostrarPlanillas(true);
+    Swal.fire({
+      title: 'Planillas generadas',
+      text: `Se generaron ${empleados.length} planilla${empleados.length !== 1 ? 's' : ''} correctamente.`,
+      icon: 'success',
+      confirmButtonColor: '#3498db',
+      timer: 2500
+    });
   };
 
   const handleImprimir = () => {
@@ -242,12 +305,79 @@ function App() {
     setMostrarPlanillas(false);
   };
 
+  const handleEliminarEmpleado = (id) => {
+    Swal.fire({
+      title: '¿Eliminar empleado?',
+      text: '¿Estás seguro de que deseas eliminar este empleado?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e74c3c',
+      cancelButtonColor: '#95a5a6',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setEmpleados(empleados.filter(emp => emp.id !== id));
+        setMostrarPlanillas(false);
+        Swal.fire({
+          title: 'Eliminado',
+          text: 'El empleado ha sido eliminado.',
+          icon: 'success',
+          confirmButtonColor: '#3498db',
+          timer: 2000
+        });
+      }
+    });
+  };
+
+  const handleEliminarTodos = () => {
+    Swal.fire({
+      title: '¿Eliminar todos?',
+      text: '¿Estás seguro de que deseas eliminar todos los empleados? Esta acción no se puede deshacer.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e74c3c',
+      cancelButtonColor: '#95a5a6',
+      confirmButtonText: 'Sí, eliminar todos',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setEmpleados([]);
+        setMostrarPlanillas(false);
+        Swal.fire({
+          title: 'Eliminados',
+          text: 'Todos los empleados han sido eliminados.',
+          icon: 'success',
+          confirmButtonColor: '#3498db',
+          timer: 2000
+        });
+      }
+    });
+  };
+
+  const handleEditarEmpleado = (id) => {
+    setEmpleadoEditando(id);
+  };
+
+  const handleGuardarEmpleado = (id, nuevoNombre, nuevoDni) => {
+    setEmpleados(empleados.map(emp =>
+      emp.id === id
+        ? { ...emp, nombreApellido: nuevoNombre, dni: nuevoDni }
+        : emp
+    ));
+    setEmpleadoEditando(null);
+  };
+
+  const handleCancelarEdicion = () => {
+    setEmpleadoEditando(null);
+  };
+
   return (
     <div className="app-container">
       {!mostrarPlanillas ? (
         <div className="panel-control">
           <div className="header-app">
-            <h1>🛡️ Generador de Planillas EPP</h1>
+            <h1><FaShieldAlt /> Generador de Planillas EPP</h1>
             <p className="subtitulo">Sistema de gestión de entrega de elementos de protección personal</p>
           </div>
 
@@ -255,57 +385,62 @@ function App() {
             <h2>Datos de la Empresa</h2>
             <div className="form-empresa">
               <div className="form-group">
-                <label htmlFor="razonSocial">Razón Social</label>
+                <label htmlFor="razonSocial">Razón Social *</label>
                 <input
                   id="razonSocial"
                   type="text"
                   value={datosEmpresa.razonSocial}
                   onChange={(e) => handleEmpresaChange('razonSocial', e.target.value)}
                   placeholder="Ingrese la razón social"
+                  required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="cuit">CUIT</label>
+                <label htmlFor="cuit">CUIT *</label>
                 <input
                   id="cuit"
                   type="text"
                   value={datosEmpresa.cuit}
                   onChange={(e) => handleEmpresaChange('cuit', e.target.value)}
                   placeholder="XX-XXXXXXXX-X"
+                  required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="direccion">Dirección</label>
+                <label htmlFor="direccion">Dirección *</label>
                 <input
                   id="direccion"
                   type="text"
                   value={datosEmpresa.direccion}
                   onChange={(e) => handleEmpresaChange('direccion', e.target.value)}
                   placeholder="Calle y número"
+                  required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="localidad">Localidad</label>
+                <label htmlFor="localidad">Localidad *</label>
                 <input
                   id="localidad"
                   type="text"
                   value={datosEmpresa.localidad}
                   onChange={(e) => handleEmpresaChange('localidad', e.target.value)}
                   placeholder="Localidad"
+                  required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="codigoPostal">Código Postal</label>
+                <label htmlFor="codigoPostal">Código Postal *</label>
                 <input
                   id="codigoPostal"
                   type="text"
                   value={datosEmpresa.codigoPostal}
                   onChange={(e) => handleEmpresaChange('codigoPostal', e.target.value)}
                   placeholder="XXXX"
+                  required
                 />
               </div>
             </div>
@@ -463,7 +598,7 @@ function App() {
 
           {empleados.length > 0 && (
             <div className="lista-empleados">
-              <h3>✅ Empleados cargados: {empleados.length}</h3>
+              <h3><FaCheckCircle /> Empleados cargados: {empleados.length}</h3>
               <div className="tabla-empleados">
                 <table>
                   <thead>
@@ -471,6 +606,7 @@ function App() {
                       <th>#</th>
                       <th>Nombre y Apellido</th>
                       <th>DNI</th>
+                      <th>Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -479,6 +615,15 @@ function App() {
                         <td>{emp.id}</td>
                         <td>{emp.nombreApellido}</td>
                         <td>{emp.dni}</td>
+                        <td>
+                          <button
+                            onClick={() => handleEliminarEmpleado(emp.id)}
+                            className="btn-eliminar"
+                            title="Eliminar empleado"
+                          >
+                            <FaTrashAlt />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -486,8 +631,11 @@ function App() {
               </div>
 
               <div className="botones-accion">
+                <button onClick={handleEliminarTodos} className="btn-eliminar-todos">
+                  <FaTrashAlt /> Eliminar Todos
+                </button>
                 <button onClick={handleGenerarPlanillas} className="btn-generar">
-                  📄 Generar Planillas
+                  <FaFileAlt /> Generar Planillas
                 </button>
               </div>
             </div>
@@ -497,25 +645,44 @@ function App() {
         <div className="vista-planillas">
           <div className="barra-herramientas no-print">
             <button onClick={handleVolver} className="btn-volver">
-              ← Volver
+              <FaArrowLeft /> Volver
             </button>
             <div className="info-planillas">
               {empleados.length} planilla{empleados.length !== 1 ? 's' : ''} generada{empleados.length !== 1 ? 's' : ''}
             </div>
             <button onClick={handleImprimir} className="btn-imprimir">
-              🖨️ Imprimir Todo
+              <FaPrint /> Imprimir Todo
             </button>
           </div>
 
           <div className="contenedor-planillas">
             {empleados.map((empleado, index) => (
-              <Planilla
-                key={empleado.id}
-                empleado={empleado}
-                datosEmpresa={datosEmpresa}
-                elementosEPP={elementosEPP}
-                mostrarSaltosPagina={index < empleados.length - 1}
-              />
+              <div key={empleado.id} className="planilla-wrapper">
+                <div className="planilla-acciones no-print">
+                  <button
+                    onClick={() => handleEditarEmpleado(empleado.id)}
+                    className="btn-editar-planilla"
+                    disabled={empleadoEditando !== null && empleadoEditando !== empleado.id}
+                  >
+                    <FaEdit /> Editar
+                  </button>
+                  <button
+                    onClick={() => handleEliminarEmpleado(empleado.id)}
+                    className="btn-eliminar-planilla"
+                  >
+                    <FaTrashAlt /> Eliminar
+                  </button>
+                </div>
+                <Planilla
+                  empleado={empleado}
+                  datosEmpresa={datosEmpresa}
+                  elementosEPP={elementosEPP}
+                  mostrarSaltosPagina={index < empleados.length - 1}
+                  estaEditando={empleadoEditando === empleado.id}
+                  onGuardar={handleGuardarEmpleado}
+                  onCancelar={handleCancelarEdicion}
+                />
+              </div>
             ))}
           </div>
         </div>

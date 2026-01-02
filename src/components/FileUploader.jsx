@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
+import Swal from 'sweetalert2';
+import { FaFileUpload, FaEye, FaTrashAlt, FaCheckCircle } from 'react-icons/fa';
 
 const FileUploader = ({ onFileLoaded }) => {
   const [mostrarModal, setMostrarModal] = useState(false);
+  const [empleadosPreview, setEmpleadosPreview] = useState([]);
+  const [archivoNombre, setArchivoNombre] = useState('');
 
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
@@ -30,26 +34,55 @@ const FileUploader = ({ onFileLoaded }) => {
           dni: row['DNI'] || row['dni'] || ''
         }));
 
-        onFileLoaded(empleados);
+        setEmpleadosPreview(empleados);
+        setArchivoNombre(file.name);
       } catch (error) {
         console.error('Error al leer el archivo:', error);
-        alert('Error al leer el archivo. Asegúrate de que sea un archivo Excel válido.');
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al cargar archivo',
+          text: 'Asegúrate de que sea un archivo Excel válido con las columnas correctas.',
+          confirmButtonColor: '#3498db'
+        });
       }
     };
 
     reader.readAsArrayBuffer(file);
   };
 
+  const handleCargarPlanilla = () => {
+    if (empleadosPreview.length > 0) {
+      onFileLoaded(empleadosPreview);
+      Swal.fire({
+        title: 'Archivo cargado',
+        text: `Se cargaron ${empleadosPreview.length} empleado${empleadosPreview.length !== 1 ? 's' : ''} correctamente.`,
+        icon: 'success',
+        confirmButtonColor: '#3498db',
+        timer: 2500
+      });
+      setEmpleadosPreview([]);
+      setArchivoNombre('');
+    }
+  };
+
+  const handleCancelar = () => {
+    setEmpleadosPreview([]);
+    setArchivoNombre('');
+    // Resetear el input file
+    const fileInput = document.querySelector('.file-input');
+    if (fileInput) fileInput.value = '';
+  };
+
   return (
     <>
       <div className="file-uploader">
         <div className="uploader-header">
-          <h2>📁 Cargar Listado de Empleados</h2>
+          <h2><FaFileUpload /> Cargar Listado de Empleados</h2>
           <button
             className="btn-ejemplo"
             onClick={() => setMostrarModal(true)}
           >
-            📋 Ver Ejemplo
+            <FaEye /> Ver Ejemplo
           </button>
         </div>
         <p className="instructions">
@@ -61,6 +94,46 @@ const FileUploader = ({ onFileLoaded }) => {
           onChange={handleFileUpload}
           className="file-input"
         />
+
+        {empleadosPreview.length > 0 && (
+          <div className="preview-section">
+            <div className="preview-header">
+              <h3>Vista Previa - {archivoNombre}</h3>
+              <span className="preview-count">{empleadosPreview.length} empleado{empleadosPreview.length !== 1 ? 's' : ''} encontrado{empleadosPreview.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div className="preview-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Nombre y Apellido</th>
+                    <th>DNI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {empleadosPreview.slice(0, 5).map((emp) => (
+                    <tr key={emp.id}>
+                      <td>{emp.id}</td>
+                      <td>{emp.nombreApellido}</td>
+                      <td>{emp.dni}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {empleadosPreview.length > 5 && (
+                <p className="preview-mas">...y {empleadosPreview.length - 5} empleado{empleadosPreview.length - 5 !== 1 ? 's' : ''} más</p>
+              )}
+            </div>
+            <div className="preview-actions">
+              <button onClick={handleCancelar} className="btn-cancelar-preview">
+                <FaTrashAlt /> Cancelar
+              </button>
+              <button onClick={handleCargarPlanilla} className="btn-cargar-preview">
+                <FaCheckCircle /> Cargar Planilla
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {mostrarModal && (

@@ -1,25 +1,38 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import Swal from 'sweetalert2';
+import { FaSave, FaTimes } from 'react-icons/fa';
 
-const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = true }) => {
+const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = true, estaEditando = false, onGuardar, onCancelar }) => {
+  const [nombreEditado, setNombreEditado] = useState(empleado.nombreApellido);
+  const [dniEditado, setDniEditado] = useState(empleado.dni);
+
+  useEffect(() => {
+    setNombreEditado(empleado.nombreApellido);
+    setDniEditado(empleado.dni);
+  }, [empleado]);
+
+  const handleGuardar = () => {
+    if (nombreEditado.trim() && dniEditado.trim()) {
+      onGuardar(empleado.id, nombreEditado, dniEditado);
+      Swal.fire({
+        title: 'Guardado',
+        text: 'Los cambios se han guardado correctamente.',
+        icon: 'success',
+        confirmButtonColor: '#3498db',
+        timer: 2000
+      });
+    } else {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campos incompletos',
+        text: 'Por favor completa todos los campos.',
+        confirmButtonColor: '#3498db'
+      });
+    }
+  };
+
   // Obtener fecha actual en formato DD/MM/YYYY
   const fechaActual = new Date().toLocaleDateString('es-AR');
-
-  // Mapeo de nombres de elementos a etiquetas legibles
-  const nombresElementos = {
-    barbijo: 'Barbijo',
-    botines: 'Botines',
-    botas: 'Botas',
-    camisa: 'Camisa',
-    camperaTermica: 'Campera Térmica',
-    casco: 'Casco',
-    cofia: 'Cofia',
-    delantal: 'Delantal',
-    fajaLumbar: 'Faja Lumbar',
-    guantes: 'Guantes',
-    lentes: 'Lentes',
-    pantalon: 'Pantalón',
-    protectorAuditivo: 'Protector Auditivo'
-  };
 
   // Generar lista de elementos seleccionados
   const elementosSeleccionados = Object.entries(elementosEPP)
@@ -33,11 +46,6 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
         cantidad: value.cantidad || '1'
       };
     });
-
-  // Generar descripción del puesto basada en elementos seleccionados
-  const descripcionPuesto = elementosSeleccionados
-    .map(item => item.producto)
-    .join(', ');
 
   return (
     <div className={`planilla ${mostrarSaltosPagina ? 'page-break' : ''}`}>
@@ -75,26 +83,33 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
       <div className="seccion-trabajador">
         <div className="fila-trabajador">
           <div className="campo-trabajador">
-            <strong>Nombre y Apellido del Trabajador:</strong> {empleado.nombreApellido}
+            <strong>Nombre y Apellido del Trabajador:</strong>{' '}
+            {estaEditando ? (
+              <input
+                type="text"
+                value={nombreEditado}
+                onChange={(e) => setNombreEditado(e.target.value)}
+                className="input-editar"
+                placeholder="Nombre y Apellido"
+              />
+            ) : (
+              empleado.nombreApellido
+            )}
           </div>
           <div className="campo-trabajador-dni">
-            <strong>D.N.I.:</strong> {empleado.dni}
+            <strong>D.N.I.:</strong>{' '}
+            {estaEditando ? (
+              <input
+                type="text"
+                value={dniEditado}
+                onChange={(e) => setDniEditado(e.target.value)}
+                className="input-editar"
+                placeholder="DNI"
+              />
+            ) : (
+              empleado.dni
+            )}
           </div>
-        </div>
-      </div>
-
-      {/* DESCRIPCIÓN DEL PUESTO */}
-      <div className="seccion-descripcion">
-        <div className="descripcion-header">
-          <div className="descripcion-col">
-            <strong>Descripción breve del puesto/s de trabajo en el/los cuales se desempeña el trabajador:</strong>
-          </div>
-          <div className="descripcion-col">
-            <strong>Elementos de protección personal, necesarios para el trabajador, según el puesto de trabajo:</strong>
-          </div>
-        </div>
-        <div className="descripcion-contenido">
-          {descripcionPuesto}
         </div>
       </div>
 
@@ -102,13 +117,17 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
       <table className="tabla-epp">
         <thead>
           <tr>
-            <th>Producto</th>
-            <th>Tipo / Modelo</th>
-            <th>Marca</th>
-            <th>Posee certificación SI/NO</th>
-            <th>Cantidad</th>
-            <th>Fecha de entrega</th>
-            <th>Firma del trabajador</th>
+            <th rowSpan="2">Producto</th>
+            <th rowSpan="2">Tipo / Modelo</th>
+            <th rowSpan="2">Marca</th>
+            <th colSpan="2">Posee certificación</th>
+            <th rowSpan="2">Cantidad</th>
+            <th rowSpan="2">Fecha de entrega</th>
+            <th rowSpan="2">Firma del trabajador</th>
+          </tr>
+          <tr>
+            <th className="cert-col">SI</th>
+            <th className="cert-col">NO</th>
           </tr>
         </thead>
         <tbody>
@@ -117,7 +136,8 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
               <td>{item.producto}</td>
               <td>{item.tipo}</td>
               <td>{item.marca}</td>
-              <td>{item.certificacion}</td>
+              <td className="cert-check">{item.certificacion === 'SI' ? 'X' : ''}</td>
+              <td className="cert-check">{item.certificacion === 'NO' ? 'X' : ''}</td>
               <td>{item.cantidad}</td>
               <td>{fechaActual}</td>
               <td className="celda-firma"></td>
@@ -126,6 +146,7 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
           {/* Filas vacías para mantener el formato */}
           {[...Array(Math.max(0, 10 - elementosSeleccionados.length))].map((_, index) => (
             <tr key={`vacia-${index}`} className="fila-vacia">
+              <td>&nbsp;</td>
               <td>&nbsp;</td>
               <td>&nbsp;</td>
               <td>&nbsp;</td>
@@ -145,6 +166,18 @@ const Planilla = ({ empleado, datosEmpresa, elementosEPP, mostrarSaltosPagina = 
           {/* Espacio para notas adicionales */}
         </div>
       </div>
+
+      {/* BOTONES DE EDICIÓN */}
+      {estaEditando && (
+        <div className="botones-edicion no-print">
+          <button onClick={handleGuardar} className="btn-guardar-edicion">
+            <FaSave /> Guardar Cambios
+          </button>
+          <button onClick={onCancelar} className="btn-cancelar-edicion">
+            <FaTimes /> Cancelar
+          </button>
+        </div>
+      )}
     </div>
   );
 };
